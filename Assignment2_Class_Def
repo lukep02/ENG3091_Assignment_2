@@ -1,0 +1,63 @@
+/*
+ *---------------------------------------------------------------------------------------------------
+ * Assignment 2: Class Definition
+ * The purpose of this file is to define classes (libraries) in order to perform both logical and 
+ * linear regression on data files provided. As each type of problem within this space shares certain 
+ * requirements (i.e being able to write data out to a file and being able to perform the graident 
+ * descent algorithm), a base, abstarcted class will be created such that the two further classes may 
+ * be children. 
+ * 
+ * Each data set will require some different manner of extraction, so that will be handled in the main()
+ * ---------------------------------------------------------------------------------------------------
+ */
+
+ #include <iostream>
+ #include <vector>
+ #include <string>
+ #include <fstream>         // For writing to files 
+
+ class B_Regression{
+
+    protected: 
+
+        void writeToFile(std::vector<std::vector<double>>& dataStore, std::string fileName){   // Made protected as only the child classes will need to use this
+
+            std::ofstream outFile(fileName);
+
+            for (const auto& row : dataStore) {
+                for (size_t i = 0; i < row.size(); ++i) {
+                    outFile << row[i];
+                    if (i < row.size() - 1) {
+                        outFile << ","; // Add a comma between values, effectively a csv
+                        }
+                    }
+
+                    outFile << "\n"; // New line after each row
+                }
+                outFile.close();
+        }; // Made protected as only the child classes will need to use this
+
+
+    public: 
+         virtual void fit(std::vector<std::vector<double>>& dataStore) = 0; // Made virtual as each class has slighly differnt needs for output 
+
+         virtual void predict(std::vector<std::vector<double>>& dataStore, std::vector<double>& learnedParams) = 0; 
+         // Above function will allow for linear or logical fitting of new data depending on the learned parameters of each 
+         
+ };
+
+ class linearRegression : B_Regression {
+
+    public: 
+
+
+        virtual void fit(std::vector<std::vector<double>>& dataStore) {
+
+        } ; 
+
+        virtual void predict(std::vector<std::vector<double>>& dataStore, std::vector<double>& learnedParams) {
+
+        } ; 
+
+ };
+
