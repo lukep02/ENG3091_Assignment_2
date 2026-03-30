@@ -15,10 +15,17 @@
  #include <vector>
  #include <string>
  #include <fstream>         // For writing to files 
+ #include <numeric>         // For .reduce() to summate vectors 
+ #include <algorithm>       // For .max_element() to find the maximum relative error for convergence checking
 
  class B_Regression{
 
+
     protected: 
+
+        float tolerance {0.001};     // Tolerance for convergence, may be used in gradient descent, default value of 0.001, can be changed if needed
+        int maxIterations {1000};   // Maximum number of iterations for gradient descent, default value of 1000, can be changed if needed
+
 
         void writeToFile(std::vector<std::vector<double>>& dataStore, std::string fileName){   // Made protected as only the child classes will need to use this
 
@@ -37,23 +44,149 @@
                 outFile.close();
         }; // Made protected as only the child classes will need to use this
 
+        // Overloading this, as the parameters are a single vector
+        void writeToFile(std::vector<double>& dataStore, std::string fileName){   // Made protected as only the child classes will need to use this
+
+            std::ofstream outFile(fileName);
+
+            for (const auto& i : dataStore) {
+                    outFile << dataStore[i];
+                    if (i < dataStore.size() - 1) {
+                        outFile << ","; // Add a comma between values, effectively a csv
+                        }
+                    }
+                outFile << "\n"; // New line after each row
+                outFile.close();
+        }; // Made protected as only the child classes will need to use this
+
 
     public: 
-         virtual void fit(std::vector<std::vector<double>>& dataStore) = 0; // Made virtual as each class has slighly differnt needs for output 
+
+        // constructors 
+        B_Regression() = default; // Default constructor
+        
+        B_Regression(float tolerance, int maxIterations) 
+        : tolerance(tolerance), 
+          maxIterations(maxIterations) {}
+        
+
+         virtual void fit(std::vector<std::vector<double>>& indepDataStore, std::vector<double>& depDataStore) = 0;
+            // Above, taking arguements of the indepedenet variables (x) and the depenedent variable (y) for the data set
+            // seperately, makes life a little less confusing.
 
          virtual void predict(std::vector<std::vector<double>>& dataStore, std::vector<double>& learnedParams) = 0; 
-         // Above function will allow for linear or logical fitting of new data depending on the learned parameters of each 
+             // Above function will allow for linear or logical fitting of new data depending on the learned parameters of each 
+
+
+         double dotProduct(std::vector<double> parameters, std::vector<double> currIndepData) {        // Used alot in regression, so defined
+            // This method takes arguements of the current learned paramters for iteration [t] and the 
+            // indepeendent data set [t] to find their dot product. The iteration for this may be 
+            // performed in each individual fit method, as requirements may differ 
+            
+            double result {};
+            for (int i = 0; i < parameters.size(); ++i) {
+                result += parameters[i] * currIndepData[i];
+            }
+
+            return result;
+         }
+         
+         
+         void printMatrix(std::vector<std::vector<double>> matrix){
+            // Utility method, for ease of matrix viewing
+            for(int i=0; i < matrix.size(); i++){
+                for(int j=0; j < matrix[i].size() ;j++){
+                    std::cout<<matrix[i][j] <<" " ;
+                }
+            std::cout << '\n';  // New row 
+            }
+         }
+
+         float maxRelativeError (std::vector<double>& currLearnedParams, std::vector<double>& prevLearnedParams) {
+            // This returns the maximum relative error between the current and previosu learned parameters to 
+            // assess whetehr they meet the required tolerance. 
+            
+            std::vector<float> errorSum {};
+            float currErr {};
+            for (int i = 0; i < currLearnedParams.size(); ++i) {
+                currErr = std::abs(currLearnedParams[i] - prevLearnedParams[i]) / std::abs(prevLearnedParams[i]);
+                errorSum.push_back(currErr);
+            }
+
+            return *std::max_element(errorSum.begin(), errorSum.end());
+         }
          
  };
 
  class linearRegression : B_Regression {
+    
+    int dataSetNum {};
+    int featureNum {};
+    std::vector<double> learnedParams {};          // Storage vector for the learned parameters, zero initialised, non-constructed 
+    // The learnedParams should follow this construction : (w_1, w_2, ..., w_n, b), for future reference and consistency 
+
 
     public: 
 
+        // Constructor and Destructor  
+        linearRegression(float tolerance, int maxIterations, int dataSetNum, int featureNum) 
+        : B_Regression{tolerance, maxIterations},
+          dataSetNum(dataSetNum),       // Input from data 
+          featureNum(featureNum)            // Input from data 
+          {
+            learnedParams.resize(featureNum + 1, 0.0); // Resize to hold parameters for each feature plus the intercept
+         }
+         ~linearRegression() = default; // Default destructor
 
-        virtual void fit(std::vector<std::vector<double>>& dataStore) {
 
-        } ; 
+        virtual void fit(std::vector<std::vector<double>>& indepDataStore, std::vector<double>& depDataStore) {
+            
+            int iterNum { 0 };        // Tracking of iteration number, loop counter 
+            float error { 1.00 };     // Tracking of relative error, for convergence checking
+
+            while (iterNum < maxIterations || error > tolerance) {
+                iterNum++ ;      // Increment iteration number first , just to be sure
+                std::vector<double> summationStore {};
+                auto prevLearnedParams = learnedParams; // Store the previous learned parameters for error checking after update
+
+                for( int j = 0; j < featureNum + 1; j++){
+                    // Cycle through each feature, then each data set
+
+                    auto currParam = learnedParams[j]; // Get the current parameter for the feature
+
+                    for (int i = 0; i < dataSetNum; ++i) {
+                        // Cycle through each data set
+                        auto currDotProd = dotProduct(learnedParams, indepDataStore[i]); // Get the current dot product for the data set
+                        auto currFeature = indepDataStore[i][j];     // Get the current feature value for the data set
+                        auto currIntercept = learnedParams.back();   // Get the current intercept value for the data set
+                        auto currDeptVar = depDataStore[i];       
+                        
+                        double store1 {currDotProd + currIntercept - currDeptVar}; 
+
+                        if (j == featureNum){       // Intercept term
+                            summationStore.push_back(store1); // Store the summation for the feature update, for all data sets
+                        }
+
+                        else {                      // Coefficient term 
+                            summationStore.push_back(store1 * currFeature);
+                        } 
+                    }
+                    
+                    learnedParams[j] = currParam -  (2/dataSetNum) * (reduce(summationStore.begin(), summationStore.end()));
+
+                }
+            
+                error = maxRelativeError(learnedParams, prevLearnedParams); // Get the maximum relative error between the current and previous learned parameters for convergence checking
+
+            }
+
+            // The iterative process is complete, so output the found parameters to a file for future use and print them to the console 
+            // just to check 
+            std::cout << "The found learned parameters are: \n";
+            printMatrix({learnedParams});
+
+            writeToFile({learnedParams}, "linearLearnedParams.csv"); // Write the learned parameters to a file for future use
+        }
 
         virtual void predict(std::vector<std::vector<double>>& dataStore, std::vector<double>& learnedParams) {
 
