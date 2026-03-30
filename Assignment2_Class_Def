@@ -74,7 +74,7 @@
             // Above, taking arguements of the indepedenet variables (x) and the depenedent variable (y) for the data set
             // seperately, makes life a little less confusing.
 
-         virtual void predict(std::vector<std::vector<double>>& dataStore, std::vector<double>& learnedParams) = 0; 
+         virtual void predict(std::vector<std::vector<double>>& newIndepDataSet, std::vector<double>& learnedParams, std::vector<double>& depDataSet) = 0; 
              // Above function will allow for linear or logical fitting of new data depending on the learned parameters of each 
 
 
@@ -192,5 +192,37 @@
 
         } ; 
 
+    
+    virtual void predict(std::vector<std::vector<double>>& newIndepDataSet, std::vector<double>& learnedParams, std::vector<double>& depDataSet){
+        // This method will take an input of the learned parameters to predict the output for a 
+        // new data set. It will also provide some error margin for the predicted and actual 
+        // values, as to assess the effectiveness of the learned parameters.
+
+        std::vector<double> functVals {}; // Storage for the calculated values, will be summed later 
+        for (int i = 0; i < newIndepDataSet.size(); ++i) {
+            auto currDotProd = dotProduct(learnedParams, newIndepDataSet[i]); // Current dot product for the data set
+            auto currIntercept = learnedParams.back();   // Current intercept value for the data set
+            functVals.push_back(currDotProd + currIntercept); // Store the calculated value for the data set
+        }
+
+        double predictedVal {reduce(functVals.begin(), functVals.end()) + learnedParams.back()}; // Get the predicted value
+        float relErr {std::abs(predictedVal - depDataSet[0]) / std::abs(depDataSet[0])}; 
+
+        // Output results nicely
+        std::cout << "The predicted value for the new data set is: " << predictedVal << "\n";
+        std::cout << "The actual value for the new data set is: " << depDataSet[0] << "\n";
+        std::cout << "The relative error between the predicted and actual value is: " << relErr << "\n";
+
+    };
+
  };
 
+ 
+
+int main() {
+    // For testing 
+
+    
+
+    return 0 ;
+}
